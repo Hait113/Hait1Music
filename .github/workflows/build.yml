@@ -67,4 +67,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF#refs/tags/}"
-          gh release upload "$TAG" release-assets/* --clobber || gh release create "$TAG" release-assets/* --title "Hait1Music $TAG" --notes "Автосборка Windows (.exe) и Android (.apk)"
+          gh release upload "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber || gh release create "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --title "Hait1Music $TAG" --notes "Автосборка Windows (.exe) и Android (.apk)"
