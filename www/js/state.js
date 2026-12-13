@@ -55,7 +55,10 @@ export function compactTrack(t) {
     artist: t.artist,
     cover: t.cover,
     duration: t.duration || 0,
-    streamUrl: t.source === 'audius' ? (t.streamUrl || '') : ''
+    isRadio: !!t.isRadio,
+    streamUrl: (t.source === 'audius' || t.source === 'radio') ? (t.streamUrl || '') : '',
+    scTranscodingUrl: t.scTranscodingUrl || '',
+    scIsHls: !!t.scIsHls
   };
 }
 
@@ -141,6 +144,7 @@ export const CloudSync = {
         name: p.name,
         tracks: p.tracks.slice(0, 150).map(compactTrack)
       })),
+      searchHistory: (data.searchHistory || []).slice(0, 12),
       settings: data.settings,
       updatedAt: data.updatedAt
     });
@@ -203,7 +207,14 @@ export const state = {
   fsTab: 'player',
   queueFilter: '',
   searchResults: [],
+  searchArtists: [],
+  searchAlbums: [],
+  searchTab: 'all',
+  searchHistory: [],
   searchQuery: '',
+  detailView: null,
+  radioTag: 'lofi',
+  radioStations: [],
   pendingAddTrack: null,
   editingPlaylistId: null
 };

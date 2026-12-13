@@ -58,6 +58,10 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12c2.5-5 5.5-5 8 0s5.5 5 8 0 4-3 4-3"/></svg>
             Моя волна
           </button>
+          <button class="nav-item" data-view="radio">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+            Радио LIVE
+          </button>
           <button class="nav-item" data-view="history">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
             История
@@ -218,8 +222,33 @@
             <h2 class="section-title" id="searchHeading">Поиск музыки</h2>
             <span id="searchMeta" style="font-size:12px;color:var(--text-muted);"></span>
           </div>
+          <div class="chip-row" id="searchSourceTabs" style="margin-bottom:10px;">
+            <button class="chip active" data-stab="all">Все</button>
+            <button class="chip" data-stab="ytm">YouTube Music</button>
+            <button class="chip" data-stab="yt">YouTube Видео</button>
+            <button class="chip" data-stab="soundcloud">SoundCloud</button>
+            <button class="chip" data-stab="catalog">Артисты и Альбомы</button>
+            <button class="chip" data-stab="audius">Audius</button>
+          </div>
+          <div class="chip-row" id="searchHistoryRow" style="margin-bottom:10px;"></div>
           <div class="chip-row" id="searchChips" style="margin-bottom:14px;"></div>
+          <div id="searchCatalogShelf"></div>
           <div id="searchResults" class="track-list"></div>
+        </section>
+
+        <!-- ARTIST / ALBUM DETAIL VIEW -->
+        <section id="viewDetail" class="view-section hidden">
+          <div id="detailContent"></div>
+        </section>
+
+        <!-- ONLINE RADIO VIEW -->
+        <section id="viewRadio" class="view-section hidden">
+          <div class="section-head">
+            <h2 class="section-title">Радио LIVE</h2>
+            <span id="radioMeta" style="font-size:12px;color:var(--text-muted);">24/7 потоки (EQ работает)</span>
+          </div>
+          <div class="chip-row" id="radioTagChips" style="margin-bottom:14px;"></div>
+          <div id="radioResults" class="track-list"></div>
         </section>
 
         <!-- LIBRARY VIEW -->

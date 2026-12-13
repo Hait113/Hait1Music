@@ -1,5 +1,6 @@
 import { NativeBridge } from './native-bridge.js';
 import { DEFAULT_COVER, state, deduplicateTracks } from './state.js';
+import { translitRuToLat, hasCyrillic } from './catalog.js';
 
 const WEB_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const IOS_UA = 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)';
@@ -242,6 +243,28 @@ function parseYtmListItems(obj, out = []) {
     return out;
   }
 
+  // YouTube General Search Video Renderer (underground, remixes, bootlegs)
+  const vr = obj.videoRenderer;
+  if (vr && vr.videoId) {
+    const vid = vr.videoId;
+    const title = extractText(vr.title);
+    const artist = extractText(vr.ownerText) || extractText(vr.longBylineText) || 'YouTube';
+    const duration = parseDurationText(extractText(vr.lengthText));
+    if (duration > 0) {
+      out.push({
+        id: 'yt:' + vid,
+        videoId: vid,
+        source: 'youtube',
+        subSource: 'yt-video',
+        title: title || 'Без названия',
+        artist: artist.replace(/\s*-\s*Topic$/i, '').trim() || 'YouTube',
+        cover: bestThumb(vr.thumbnail?.thumbnails, vid),
+        duration
+      });
+    }
+    return out;
+  }
+
   for (const val of Object.values(obj)) {
     if (val && typeof val === 'object') parseYtmListItems(val, out);
   }
@@ -290,10 +313,11 @@ export const Engine = {
   audiusHost: null,
   scClientId: '',
   scClientIdPromise: null,
+  lastScError: '',
   streamCache: new Map(),
   scStreamCache: new Map(),
   prefetchInFlight: new Set(),
-  lastWorkingLabel: NativeBridge.hasNativeHttp() ? 'SoundCloud • YouTube' : 'Audius • Web',
+  lastWorkingLabel: NativeBridge.hasNativeHttp() ? 'Multi-Engine • Готов' : 'Audius • Web',
 
   setBadge(label) {
     this.lastWorkingLabel = label;
@@ -358,6 +382,89 @@ export const Engine = {
       return items.slice(0, 30);
     } catch (e) {
       console.warn('YTM search error:', e);
+      return [];
+    }
+  },
+
+  async searchYouTubeVideos(query) {
+    if (!NativeBridge.hasNativeHttp()) return [];
+    const wantsLong = /\b(mix|hour|full\s*album|concert|live|set|микс|час|концерт|альбом)\b/i.test(query);
+    try {
+      const data = await NativeBridge.requestJson('https://www.youtube.com/youtubei/v1/search?prettyPrint=false', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': WEB_UA },
+        body: {
+          context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'ru', gl: 'RU' } },
+          query
+        },
+        timeoutMs: 7500
+      });
+      const items = deduplicateTracks(parseYtmListItems(data))
+        .filter(t => t.duration >= 30 && (wantsLong || t.duration <= 900));
+      if (items.length) this.setBadge('YouTube • Видео');
+      return items.slice(0, 25);
+    } catch (e) {
+      console.warn('YT Video search error:', e);
+      return [];
+    }
+  },
+
+  async searchSoundCloud(query) {
+    if (!NativeBridge.hasNativeHttp()) {
+      this.lastScError = 'no-native';
+      return [];
+    }
+    this.lastScError = '';
+    const mapCollection = (col) => {
+      const out = [];
+      for (const sc of (col || [])) {
+        if (!sc || !sc.id || sc.snipped === true || sc.policy === 'SNIP' || sc.policy === 'BLOCK') continue;
+        const durSec = Math.round(Number(sc.duration || 0) / 1000);
+        if (durSec < 35) continue;
+        const picked = this.pickSoundCloudTranscoding(sc);
+        if (!picked) continue;
+        const art = sc.artwork_url
+          ? sc.artwork_url.replace('-large.', '-t500x500.')
+          : (sc.user?.avatar_url ? sc.user.avatar_url.replace('-large.', '-t500x500.') : DEFAULT_COVER);
+        out.push({
+          id: 'sc:' + sc.id,
+          source: 'soundcloud',
+          title: sc.title || 'SoundCloud Track',
+          artist: sc.user?.username || 'SoundCloud',
+          cover: art || DEFAULT_COVER,
+          duration: durSec,
+          scTranscodingUrl: picked.transcoding.url,
+          scIsHls: picked.isHls
+        });
+      }
+      return out;
+    };
+
+    try {
+      const data = await this.scRequestJson(
+        (cid) => `https://api-v2.soundcloud.com/search/tracks?q=${encodeURIComponent(query)}&client_id=${cid}&limit=25`,
+        7500
+      );
+      let tracks = mapCollection(data?.collection);
+
+      // If Cyrillic query returned few SoundCloud results, also search transliterated Latin
+      if (tracks.length < 5 && hasCyrillic(query)) {
+        const latQ = translitRuToLat(query);
+        if (latQ && latQ !== query.toLowerCase()) {
+          const dataLat = await this.scRequestJson(
+            (cid) => `https://api-v2.soundcloud.com/search/tracks?q=${encodeURIComponent(latQ)}&client_id=${cid}&limit=15`,
+            7000
+          ).catch(() => null);
+          tracks = deduplicateTracks([...tracks, ...mapCollection(dataLat?.collection)]);
+        }
+      }
+
+      if (tracks.length) this.setBadge('SoundCloud • Direct');
+      else this.lastScError = 'empty';
+      return tracks.slice(0, 25);
+    } catch (e) {
+      console.warn('SoundCloud direct search error:', e);
+      this.lastScError = 'blocked';
       return [];
     }
   },
@@ -682,10 +789,41 @@ export const Engine = {
   },
 
   async resolveSoundCloudStream(track, forceRefresh = false) {
-    if (!track || !NativeBridge.hasNativeHttp()) return null;
+    if (!track || !NativeBridge.hasNativeHttp()) {
+      this.lastScError = 'no-native';
+      return null;
+    }
+    this.lastScError = '';
     const cached = this.scStreamCache.get(track.id);
     if (!forceRefresh && cached && (Date.now() - cached.ts < 25 * 60 * 1000)) {
       return cached;
+    }
+
+    // Fast path: direct SoundCloud track from search already has transcoding URL
+    if (track.source === 'soundcloud' && track.scTranscodingUrl) {
+      try {
+        const tUrl = track.scTranscodingUrl;
+        const sep = tUrl.includes('?') ? '&' : '?';
+        const streamData = await this.scRequestJson((cid) => `${tUrl}${sep}client_id=${cid}`, 8000);
+        if (streamData?.url) {
+          const playableUrl = NativeBridge.getPlayableStreamUrl(streamData.url, WEB_UA, false, !!track.scIsHls);
+          const result = {
+            url: playableUrl,
+            rawUrl: streamData.url,
+            isHls: !!track.scIsHls,
+            duration: track.duration || 0,
+            scTitle: track.title,
+            scArtist: track.artist,
+            ts: Date.now()
+          };
+          this.scStreamCache.set(track.id, result);
+          return result;
+        }
+      } catch (e) {
+        console.warn('Direct SC resolve error:', e);
+        this.lastScError = 'blocked';
+        return null;
+      }
     }
 
     const { cleanTitle, cleanArtist } = cleanTrackMetaForLyrics(track.title, track.artist);
@@ -697,21 +835,16 @@ export const Engine = {
     const queryWantsClean = CLEAN_VERSION_RE.test(`${track.title || ''} ${query}`);
     const targetDur = Number(track.duration || 0);
     const targetTitleNorm = normalizeTrackKey(cleanTitle || track.title, '').split('::')[1] || '';
+    const targetTitleLat = translitRuToLat(targetTitleNorm);
     const targetArtistNorm = normalizeTrackKey('', artistPart).split('::')[0] || '';
+    const targetArtistLat = translitRuToLat(targetArtistNorm);
 
-    try {
-      const data = await this.scRequestJson(
-        (cid) => `https://api-v2.soundcloud.com/search/tracks?q=${encodeURIComponent(query)}&client_id=${cid}&limit=15`,
-        8000
-      );
-      const collection = Array.isArray(data?.collection) ? data.collection : [];
-      if (!collection.length) return null;
-
+    const scoreCollection = (collection) => {
       const candidates = [];
       for (const sc of collection) {
         if (!sc || sc.snipped === true || sc.policy === 'SNIP' || sc.policy === 'BLOCK') continue;
         const durSec = Math.round(Number(sc.duration || 0) / 1000);
-        if (durSec < 40) continue; // Reject 30s previews even if snipped flag is missing
+        if (durSec < 35) continue;
 
         const picked = this.pickSoundCloudTranscoding(sc);
         if (!picked) continue;
@@ -722,33 +855,55 @@ export const Engine = {
         if (!queryWantsClean && CLEAN_VERSION_RE.test(scTitle)) continue;
 
         const scTitleNorm = normalizeTrackKey(scTitle, '').split('::')[1] || '';
-        const scFullNorm = `${normalizeTrackKey('', scArtist).split('::')[0]} ${scTitleNorm}`.trim();
+        const scFullLat = translitRuToLat(`${normalizeTrackKey('', scArtist).split('::')[0]} ${scTitleNorm}`).trim();
 
-        // Title relevance check
-        const titleWords = targetTitleNorm.split(' ').filter(w => w.length >= 2);
-        const matchedWords = titleWords.filter(w => scTitleNorm.includes(w));
-        const titleRatio = titleWords.length ? matchedWords.length / titleWords.length : 0;
-        if (titleWords.length && titleRatio < 0.5) continue;
+        // Compare both original and transliterated Latin words (fixes Cyrillic <-> Latin mismatch!)
+        const wordsOrig = targetTitleNorm.split(' ').filter(w => w.length >= 2);
+        const wordsLat = targetTitleLat.split(' ').filter(w => w.length >= 2);
+        const ratioOrig = wordsOrig.length ? wordsOrig.filter(w => scTitleNorm.includes(w)).length / wordsOrig.length : 0;
+        const ratioLat = wordsLat.length ? wordsLat.filter(w => scFullLat.includes(w)).length / wordsLat.length : 0;
+        const titleRatio = Math.max(ratioOrig, ratioLat);
 
-        // Duration check: strict ±15s preferred; allow up to ±40s only for strong title matches (e.g. uncensored extended version)
+        if (wordsOrig.length && titleRatio < 0.35) continue;
+
         const durDiff = targetDur > 0 ? Math.abs(durSec - targetDur) : 0;
-        if (targetDur > 0) {
-          if (durDiff > 40) continue;
-          if (durDiff > 15 && titleRatio < 0.85) continue;
-        }
+        if (targetDur > 0 && durDiff > 55) continue;
 
         let score = 0;
-        if (!picked.isHls) score += 40; // Prefer progressive MP3 over HLS
-        if (targetDur > 0 && durDiff <= 15) score += 50 - durDiff;
-        score += titleRatio * 35;
-        if (targetArtistNorm && scFullNorm.includes(targetArtistNorm)) score += 20;
-        if (sc.playback_count > 10000) score += 10;
+        if (!picked.isHls) score += 35;
+        if (targetDur > 0 && durDiff <= 20) score += 45 - durDiff;
+        score += titleRatio * 45;
+        if (targetArtistLat && scFullLat.includes(targetArtistLat)) score += 22;
+        if (sc.playback_count > 5000) score += 10;
 
         candidates.push({ sc, picked, durSec, score });
       }
-
-      if (!candidates.length) return null;
       candidates.sort((a, b) => b.score - a.score);
+      return candidates;
+    };
+
+    try {
+      const queries = [query];
+      if (hasCyrillic(query)) {
+        const latQ = translitRuToLat(query);
+        if (latQ && latQ !== query.toLowerCase()) queries.push(latQ);
+      }
+
+      let allCollections = [];
+      for (const q of queries) {
+        const data = await this.scRequestJson(
+          (cid) => `https://api-v2.soundcloud.com/search/tracks?q=${encodeURIComponent(q)}&client_id=${cid}&limit=15`,
+          7500
+        );
+        if (Array.isArray(data?.collection)) allCollections.push(...data.collection);
+        if (scoreCollection(allCollections).length > 0) break;
+      }
+
+      const candidates = scoreCollection(allCollections);
+      if (!candidates.length) {
+        this.lastScError = 'empty';
+        return null;
+      }
 
       for (const cand of candidates.slice(0, 3)) {
         try {
@@ -775,6 +930,7 @@ export const Engine = {
       }
     } catch (e) {
       console.warn('SoundCloud search error:', e);
+      this.lastScError = 'blocked';
     }
     return null;
   },
@@ -822,7 +978,7 @@ export const Engine = {
     }
   },
 
-  async search(query) {
+  async search(query, tab = 'all') {
     const q = (query || '').trim();
     if (!q) return [];
 
@@ -851,17 +1007,62 @@ export const Engine = {
       return await this.searchAudius('__TRENDING__');
     }
 
-    const pref = state.settings.primarySource || 'auto';
-    if (pref === 'audius') {
+    if (tab === 'ytm') return await this.searchYouTubeMusic(q);
+    if (tab === 'yt') return await this.searchYouTubeVideos(q);
+    if (tab === 'soundcloud') return await this.searchSoundCloud(q);
+    if (tab === 'audius') return await this.searchAudius(q);
+
+    // Tab === 'all': parallel multi-source search (YTM + YT Videos + SoundCloud)
+    if (!NativeBridge.hasNativeHttp() || state.settings.primarySource === 'audius') {
       const au = await this.searchAudius(q);
       if (au.length) return au;
       return await this.searchYouTubeMusic(q);
     }
 
-    const ytm = await this.searchYouTubeMusic(q);
-    if (ytm.length) return ytm;
-    if (pref === 'ytm') return [];
+    const [ytmRes, ytVidRes, scRes] = await Promise.allSettled([
+      this.searchYouTubeMusic(q),
+      this.searchYouTubeVideos(q),
+      this.searchSoundCloud(q)
+    ]);
+
+    const ytm = ytmRes.status === 'fulfilled' ? ytmRes.value : [];
+    const ytVid = ytVidRes.status === 'fulfilled' ? ytVidRes.value : [];
+    const sc = scRes.status === 'fulfilled' ? scRes.value : [];
+
+    // Merge cleanly: top YTM songs -> unique YT videos (underground/remixes) -> top SoundCloud
+    const merged = deduplicateTracks([
+      ...ytm.slice(0, 14),
+      ...ytVid.slice(0, 10),
+      ...sc.slice(0, 8),
+      ...ytm.slice(14)
+    ]);
+
+    if (merged.length) {
+      const activeSources = [ytm.length ? 'YTM' : '', ytVid.length ? 'YT' : '', sc.length ? 'SC' : ''].filter(Boolean);
+      this.setBadge(activeSources.join(' + ') || 'Multi-Search');
+      return merged;
+    }
+
     return await this.searchAudius(q);
+  },
+
+  async resolveCatalogTrackToYoutube(track) {
+    if (!track) return null;
+    if (track.videoId) return track.videoId;
+    const q = `${track.artist || ''} ${track.title || ''}`.trim();
+    if (!q) return null;
+    const ytm = await this.searchYouTubeMusic(q);
+    if (ytm.length && ytm[0].videoId) {
+      track.videoId = ytm[0].videoId;
+      track._altVideoIds = ytm.slice(1, 5).map(t => t.videoId).filter(Boolean);
+      return track.videoId;
+    }
+    const ytVid = await this.searchYouTubeVideos(q);
+    if (ytVid.length && ytVid[0].videoId) {
+      track.videoId = ytVid[0].videoId;
+      return track.videoId;
+    }
+    return null;
   },
 
   async resolveStream(track, forceRefresh = false) {

@@ -69,6 +69,15 @@ searchClear.addEventListener('click', () => {
   renderSearchResults();
 });
 
+/* ===== SEARCH SOURCE TABS ===== */
+document.querySelectorAll('#searchSourceTabs .chip').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.searchTab = btn.dataset.stab;
+    document.querySelectorAll('#searchSourceTabs .chip').forEach(c => c.classList.toggle('active', c === btn));
+    if (state.searchQuery) performSearch(state.searchQuery, state.searchTab);
+  });
+});
+
 /* ===== QUEUE FILTER & CLEAR ===== */
 document.getElementById('queueFilterInput').addEventListener('input', (e) => {
   state.queueFilter = e.target.value;
@@ -385,6 +394,7 @@ async function init() {
     if (Array.isArray(saved.disliked)) state.disliked = saved.disliked;
     if (Array.isArray(saved.history)) state.history = saved.history;
     if (Array.isArray(saved.playlists)) state.playlists = saved.playlists;
+    if (Array.isArray(saved.searchHistory)) state.searchHistory = saved.searchHistory;
     if (saved.settings) state.settings = { ...state.settings, ...saved.settings };
   }
 

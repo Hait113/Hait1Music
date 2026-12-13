@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hait1music-shell-v2';
+const CACHE_NAME = 'hait1music-shell-v3';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const SHELL_ASSETS = [
   './css/style.css',
   './js/native-bridge.js',
   './js/state.js',
+  './js/catalog.js',
   './js/engine.js',
   './js/audio-fx.js',
   './js/offline-cache.js',

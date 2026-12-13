@@ -4,6 +4,7 @@ import {
   fmtTime, escHtml, escAttr, showToast, compactTrack, getSyncPlatformText
 } from './state.js';
 import { Engine } from './engine.js';
+import { Catalog, RADIO_TAGS } from './catalog.js';
 import { AudioFX, EQ_LABELS, EQ_PRESETS } from './audio-fx.js';
 import { OfflineCache } from './offline-cache.js';
 import { Party, encodePlaylistShareCode, decodePlaylistShareCode } from './party.js';
@@ -47,6 +48,8 @@ export function switchView(view) {
 
   document.getElementById('viewHome').classList.toggle('hidden', view !== 'home');
   document.getElementById('viewSearch').classList.toggle('hidden', view !== 'search');
+  document.getElementById('viewDetail').classList.toggle('hidden', view !== 'detail');
+  document.getElementById('viewRadio').classList.toggle('hidden', view !== 'radio');
   document.getElementById('viewLibrary').classList.toggle('hidden', view !== 'library' && view !== 'history');
   document.getElementById('viewMobileQueue').classList.toggle('hidden', view !== 'queue');
 
@@ -58,7 +61,12 @@ export function switchView(view) {
     state.activePlaylistId = null;
     renderLibrary();
   } else if (view === 'search') {
+    renderSearchHistory();
     renderSearchResults();
+  } else if (view === 'detail') {
+    renderDetailView();
+  } else if (view === 'radio') {
+    renderRadioView();
   } else if (view === 'queue') {
     renderRightPanel();
   }
@@ -194,6 +202,15 @@ export function renderCurated() {
   });
 }
 
+function getSourceBadgeHtml(tr) {
+  if (tr.source === 'soundcloud') return '<span class="src-badge sc">SC</span>';
+  if (tr.source === 'radio') return '<span class="src-badge radio">LIVE</span>';
+  if (tr.source === 'catalog') return '<span class="src-badge catalog">КАТАЛОГ</span>';
+  if (tr.source === 'audius') return '<span class="src-badge">AUDIUS</span>';
+  if (tr.subSource === 'yt-video') return '<span class="src-badge yt-vid">YT</span>';
+  return '<span class="src-badge">YTM</span>';
+}
+
 function renderTrackRow(tr, idx, options = {}) {
   const curr = currentTrack();
   const playing = curr && curr.id === tr.id;
@@ -207,8 +224,9 @@ function renderTrackRow(tr, idx, options = {}) {
       <div class="track-meta">
         <div class="track-title">${escHtml(tr.title)}</div>
         <div class="track-artist">
-          <span>${escHtml(tr.artist)}</span>
-          <span class="src-badge">${escHtml(tr.source === 'youtube' ? 'YTM' : 'AUDIUS')}</span>
+          <span class="artist-link" data-artist-q="${escAttr(tr.artist)}" title="Найти треки артиста">${escHtml(tr.artist)}</span>
+          ${getSourceBadgeHtml(tr)}
+          ${tr.isExplicit ? '<span class="src-badge" title="Explicit">E</span>' : ''}
           ${cached ? '<span class="cached-badge">ОФЛАЙН</span>' : ''}
         </div>
       </div>
@@ -235,6 +253,14 @@ function renderTrackRow(tr, idx, options = {}) {
 function bindTrackListEvents(container, tracks, onRemove) {
   container.querySelectorAll('.track-row').forEach(row => {
     row.addEventListener('click', (e) => {
+      const artistEl = e.target.closest('.artist-link');
+      if (artistEl && artistEl.dataset.artistQ && !tracks[Number(row.dataset.idx)]?.isRadio) {
+        e.stopPropagation();
+        const aq = artistEl.dataset.artistQ;
+        document.getElementById('searchInput').value = aq;
+        performSearch(aq, 'all');
+        return;
+      }
       const btn = e.target.closest('button[data-act]');
       const idx = Number(row.dataset.idx);
       const tr = tracks[idx];
@@ -254,6 +280,33 @@ function bindTrackListEvents(container, tracks, onRemove) {
   });
 }
 
+export function renderSearchHistory() {
+  const row = document.getElementById('searchHistoryRow');
+  if (!row) return;
+  if (!state.searchHistory.length) {
+    row.innerHTML = '';
+    return;
+  }
+  row.innerHTML = state.searchHistory.map(q =>
+    `<button class="history-chip" data-hq="${escAttr(q)}">⏱ ${escHtml(q)}</button>`
+  ).join('') + `<button class="history-chip" id="btnClearSearchHist" title="Очистить историю">✕</button>`;
+
+  row.querySelectorAll('[data-hq]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('searchInput').value = btn.dataset.hq;
+      performSearch(btn.dataset.hq);
+    });
+  });
+  const clr = document.getElementById('btnClearSearchHist');
+  if (clr) {
+    clr.addEventListener('click', () => {
+      state.searchHistory = [];
+      saveState();
+      renderSearchHistory();
+    });
+  }
+}
+
 export function renderSearchChips() {
   const box = document.getElementById('searchChips');
   box.innerHTML = SEARCH_CHIPS.map(c => `<button class="chip" data-q="${escAttr(c)}">${escHtml(c)}</button>`).join('');
@@ -266,46 +319,271 @@ export function renderSearchChips() {
 }
 
 let searchAbortId = 0;
-export async function performSearch(query) {
+export async function performSearch(query, forcedTab = null) {
   const q = (query || '').trim();
+  if (forcedTab) state.searchTab = forcedTab;
   state.searchQuery = q;
+
+  document.querySelectorAll('#searchSourceTabs .chip').forEach(c => {
+    c.classList.toggle('active', c.dataset.stab === state.searchTab);
+  });
+
   switchView('search');
   const resultsEl = document.getElementById('searchResults');
+  const shelfEl = document.getElementById('searchCatalogShelf');
   const heading = document.getElementById('searchHeading');
   const meta = document.getElementById('searchMeta');
 
   if (!q) {
     heading.textContent = 'Поиск музыки';
     meta.textContent = '';
-    resultsEl.innerHTML = '<div class="empty-state">Введи название трека, артиста или вставь ссылку на YouTube / плейлист.</div>';
+    shelfEl.innerHTML = '';
+    resultsEl.innerHTML = '<div class="empty-state">Введи название трека, артиста, альбома или вставь ссылку на YouTube / плейлист.</div>';
     return;
+  }
+
+  // Save to search history
+  if (!/^https?:\/\//i.test(q)) {
+    state.searchHistory = [q, ...state.searchHistory.filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, 10);
+    saveState();
+    renderSearchHistory();
   }
 
   const myId = ++searchAbortId;
   heading.textContent = `Результаты: «${q}»`;
   meta.innerHTML = '<span class="spinner"></span>';
-  resultsEl.innerHTML = '<div class="empty-state"><span class="spinner"></span><br><br>Ищу треки...</div>';
+  shelfEl.innerHTML = '';
+  resultsEl.innerHTML = '<div class="empty-state"><span class="spinner"></span><br><br>Ищу по всем библиотекам...</div>';
 
-  const tracks = await Engine.search(q);
+  const tab = state.searchTab || 'all';
+  const needCatalog = (tab === 'all' || tab === 'catalog') && !/^https?:\/\//i.test(q);
+  const needTracks = tab !== 'catalog';
+
+  const [tracks, catalog] = await Promise.all([
+    needTracks ? Engine.search(q, tab) : Promise.resolve([]),
+    needCatalog ? Catalog.searchArtistsAndAlbums(q) : Promise.resolve({ artists: [], albums: [] })
+  ]);
+
   if (myId !== searchAbortId) return;
 
   state.searchResults = tracks;
-  meta.textContent = tracks.length ? `${tracks.length} треков • ${Engine.lastWorkingLabel}` : 'Ничего не найдено';
+  state.searchArtists = catalog.artists || [];
+  state.searchAlbums = catalog.albums || [];
+
+  const totalCount = tracks.length + state.searchArtists.length + state.searchAlbums.length;
+  meta.textContent = totalCount
+    ? `${tracks.length} треков • ${Engine.lastWorkingLabel}`
+    : (tab === 'soundcloud' && Engine.lastScError === 'blocked' ? 'SoundCloud заблокирован провайдером' : 'Ничего не найдено');
   renderSearchResults();
 }
 
 export function renderSearchResults() {
   const resultsEl = document.getElementById('searchResults');
+  const shelfEl = document.getElementById('searchCatalogShelf');
+
   if (!state.searchQuery) {
-    resultsEl.innerHTML = '<div class="empty-state">Введи название трека или выбери жанр выше.</div>';
+    shelfEl.innerHTML = '';
+    resultsEl.innerHTML = '<div class="empty-state">Введи название трека, артиста или выбери жанр выше.</div>';
     return;
   }
+
+  // Render Artists & Albums shelf (on 'all' and 'catalog' tabs)
+  let shelfHtml = '';
+  if ((state.searchTab === 'all' || state.searchTab === 'catalog') && state.searchArtists.length) {
+    const list = state.searchTab === 'all' ? state.searchArtists.slice(0, 6) : state.searchArtists;
+    shelfHtml += `
+      <div class="catalog-shelf-block">
+        <div class="catalog-shelf-title">Артисты</div>
+        <div class="artists-row">
+          ${list.map((a, i) => `
+            <div class="artist-card" data-artist-idx="${i}">
+              <img class="artist-avatar" src="${escAttr(a.cover || DEFAULT_COVER)}" loading="lazy" onerror="this.src='${DEFAULT_COVER}'">
+              <div class="artist-card-name">${escHtml(a.name)}</div>
+              <div class="artist-card-sub">Артист</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  if ((state.searchTab === 'all' || state.searchTab === 'catalog') && state.searchAlbums.length) {
+    const list = state.searchTab === 'all' ? state.searchAlbums.slice(0, 6) : state.searchAlbums;
+    shelfHtml += `
+      <div class="catalog-shelf-block">
+        <div class="catalog-shelf-title">Альбомы</div>
+        <div class="cards-row">
+          ${list.map((al, i) => `
+            <div class="mix-card" data-album-idx="${i}">
+              <div class="mix-cover" style="padding:0;">
+                <img src="${escAttr(al.cover || DEFAULT_COVER)}" style="width:100%;height:100%;object-fit:cover;" loading="lazy" onerror="this.src='${DEFAULT_COVER}'">
+              </div>
+              <div class="mix-title">${escHtml(al.title)}</div>
+              <div class="mix-desc">${escHtml(al.artist)}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  shelfEl.innerHTML = shelfHtml;
+  shelfEl.querySelectorAll('[data-artist-idx]').forEach(el => {
+    el.addEventListener('click', () => openArtistDetail(state.searchArtists[Number(el.dataset.artistIdx)]));
+  });
+  shelfEl.querySelectorAll('[data-album-idx]').forEach(el => {
+    el.addEventListener('click', () => openAlbumDetail(state.searchAlbums[Number(el.dataset.albumIdx)]));
+  });
+
+  if (state.searchTab === 'catalog') {
+    resultsEl.innerHTML = shelfHtml ? '' : '<div class="empty-state">Артисты и альбомы по запросу не найдены.</div>';
+    return;
+  }
+
   if (!state.searchResults.length) {
-    resultsEl.innerHTML = '<div class="empty-state">Ничего не найдено. Попробуй другой запрос.</div>';
+    if (state.searchTab === 'soundcloud' && Engine.lastScError === 'blocked') {
+      resultsEl.innerHTML = '<div class="empty-state">SoundCloud не отвечает (скорее всего, заблокирован у провайдера без VPN). Переключись на вкладку «Все» или «YouTube Видео».</div>';
+    } else {
+      resultsEl.innerHTML = '<div class="empty-state">Ничего не найдено. Попробуй вкладку «YouTube Видео» или другой запрос.</div>';
+    }
     return;
   }
-  resultsEl.innerHTML = state.searchResults.map((t, i) => renderTrackRow(t, i)).join('');
+
+  resultsEl.innerHTML = (shelfHtml ? '<div class="catalog-shelf-title" style="margin-bottom:8px;">Треки</div>' : '') +
+    state.searchResults.map((t, i) => renderTrackRow(t, i)).join('');
   bindTrackListEvents(resultsEl, state.searchResults);
+}
+
+/* ===== ARTIST & ALBUM DETAIL VIEWS ===== */
+export async function openArtistDetail(artist) {
+  if (!artist) return;
+  state.detailView = {
+    type: 'artist',
+    title: artist.name,
+    subtitle: 'Загружаю треки и альбомы...',
+    cover: artist.cover,
+    tracks: [],
+    albums: [],
+    loading: true
+  };
+  switchView('detail');
+  const data = await Catalog.fetchArtistDetails(artist);
+  if (state.detailView?.title !== artist.name) return;
+  state.detailView.tracks = data.tracks || [];
+  state.detailView.albums = data.albums || [];
+  state.detailView.subtitle = `${state.detailView.tracks.length} популярных треков • ${state.detailView.albums.length} альбомов`;
+  state.detailView.loading = false;
+  renderDetailView();
+}
+
+export async function openAlbumDetail(album) {
+  if (!album) return;
+  state.detailView = {
+    type: 'album',
+    title: album.title,
+    subtitle: album.artist || 'Альбом',
+    cover: album.cover,
+    tracks: [],
+    albums: [],
+    loading: true
+  };
+  switchView('detail');
+  const data = await Catalog.fetchAlbumDetails(album);
+  if (state.detailView?.title !== album.title) return;
+  state.detailView.tracks = data.tracks || [];
+  state.detailView.subtitle = `${album.artist || ''}${data.releaseDate ? ' • ' + data.releaseDate.slice(0, 4) : ''} • ${state.detailView.tracks.length} треков`;
+  state.detailView.loading = false;
+  renderDetailView();
+}
+
+export function renderDetailView() {
+  const box = document.getElementById('detailContent');
+  const d = state.detailView;
+  if (!box || !d) return;
+
+  box.innerHTML = `
+    <div style="margin-bottom:12px;">
+      <button class="btn-secondary" id="btnDetailBack">← Назад к поиску</button>
+    </div>
+    <div class="detail-hero">
+      <img class="detail-cover ${d.type === 'artist' ? 'round' : ''}" src="${escAttr(d.cover || DEFAULT_COVER)}" onerror="this.src='${DEFAULT_COVER}'">
+      <div class="detail-meta">
+        <div class="detail-type">${d.type === 'artist' ? 'Артист' : 'Альбом'}</div>
+        <div class="detail-title">${escHtml(d.title)}</div>
+        <div class="detail-sub">${escHtml(d.subtitle)}</div>
+        <div class="detail-actions">
+          <button class="btn-primary" id="btnDetailPlayAll">▶ Слушать всё</button>
+          <button class="btn-secondary" id="btnDetailSearchYt">Искать на YouTube</button>
+        </div>
+      </div>
+    </div>
+    ${d.loading ? '<div class="empty-state"><span class="spinner"></span><br><br>Загружаю каталог...</div>' : `
+      <div class="catalog-shelf-title" style="margin-bottom:8px;">${d.type === 'artist' ? 'Популярные треки' : 'Треклист'}</div>
+      <div class="track-list" id="detailTracksBox">
+        ${d.tracks.length ? d.tracks.map((t, i) => renderTrackRow(t, i)).join('') : '<div class="empty-state">Треки не найдены</div>'}
+      </div>
+      ${d.albums.length ? `
+        <div class="catalog-shelf-title" style="margin:20px 0 10px;">Альбомы и релизы</div>
+        <div class="cards-row" id="detailAlbumsBox">
+          ${d.albums.map((al, i) => `
+            <div class="mix-card" data-dalb="${i}">
+              <div class="mix-cover" style="padding:0;">
+                <img src="${escAttr(al.cover || DEFAULT_COVER)}" style="width:100%;height:100%;object-fit:cover;" loading="lazy" onerror="this.src='${DEFAULT_COVER}'">
+              </div>
+              <div class="mix-title">${escHtml(al.title)}</div>
+              <div class="mix-desc">${escHtml(al.releaseDate ? al.releaseDate.slice(0, 4) : al.artist)}</div>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+    `}
+  `;
+
+  document.getElementById('btnDetailBack').onclick = () => switchView('search');
+  document.getElementById('btnDetailPlayAll').onclick = () => {
+    if (d.tracks.length) playQueue(d.tracks, 0, false);
+  };
+  document.getElementById('btnDetailSearchYt').onclick = () => {
+    document.getElementById('searchInput').value = d.title;
+    performSearch(d.title, 'yt');
+  };
+  if (!d.loading && d.tracks.length) {
+    bindTrackListEvents(document.getElementById('detailTracksBox'), d.tracks);
+  }
+  box.querySelectorAll('[data-dalb]').forEach(el => {
+    el.addEventListener('click', () => openAlbumDetail(d.albums[Number(el.dataset.dalb)]));
+  });
+}
+
+/* ===== ONLINE RADIO VIEW ===== */
+export async function renderRadioView(forceLoad = false) {
+  const tagsBox = document.getElementById('radioTagChips');
+  const resBox = document.getElementById('radioResults');
+  if (!tagsBox || !resBox) return;
+
+  tagsBox.innerHTML = RADIO_TAGS.map(t =>
+    `<button class="chip ${state.radioTag === t.id ? 'active' : ''}" data-rtag="${escAttr(t.id)}">${escHtml(t.label)}</button>`
+  ).join('');
+
+  tagsBox.querySelectorAll('[data-rtag]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.radioTag = btn.dataset.rtag;
+      renderRadioView(true);
+    });
+  });
+
+  if (forceLoad || !state.radioStations.length) {
+    resBox.innerHTML = '<div class="empty-state"><span class="spinner"></span><br><br>Подключаю живые радиостанции...</div>';
+    state.radioStations = await Catalog.fetchRadioStations(state.radioTag);
+  }
+
+  if (!state.radioStations.length) {
+    resBox.innerHTML = '<div class="empty-state">Не удалось загрузить станции. Попробуй другой жанр.</div>';
+    return;
+  }
+
+  resBox.innerHTML = state.radioStations.map((st, i) => renderTrackRow(st, i)).join('');
+  bindTrackListEvents(resBox, state.radioStations);
 }
 
 export function renderSidebarPlaylists() {

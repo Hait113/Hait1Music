@@ -169,9 +169,29 @@ export async function playCurrentTrack(forceRefresh = false, startAtSec = 0, for
     }
   }
 
+  // 0.5. Live Online Radio stream (direct <audio> with EQ & live wave)
+  if (track.source === 'radio' && track.streamUrl) {
+    YTPlayer.stop();
+    failStreak = 0;
+    AudioFX.init(audio);
+    audio.src = NativeBridge.getPlayableStreamUrl(track.streamUrl);
+    audio.volume = vol / 100;
+    audio.muted = mutedState;
+    try {
+      await audio.play();
+      state.isPlaying = true;
+    } catch (_) {
+      state.isPlaying = false;
+      showToast('Нажми Play для старта радио');
+    }
+    Engine.setBadge('Радио • LIVE (EQ)');
+    finishPlaybackUi('radio');
+    return;
+  }
+
   // 1. Primary source: SoundCloud (uncensored MP3 -> direct <audio> with Web Audio EQ & wave)
   const trySoundCloud =
-    (pref === 'auto' || pref === 'soundcloud') &&
+    (pref === 'auto' || pref === 'soundcloud' || track.source === 'soundcloud') &&
     track.source !== 'audius' &&
     state.settings.primarySource !== 'audius' &&
     NativeBridge.hasNativeHttp();
@@ -196,15 +216,24 @@ export async function playCurrentTrack(forceRefresh = false, startAtSec = 0, for
       Engine.setBadge(sc.isHls ? 'SoundCloud • HQ MP3 (EQ)' : 'SoundCloud • Direct MP3 (EQ)');
       finishPlaybackUi('soundcloud');
       return;
-    } else if (pref === 'soundcloud') {
-      showToast('На SoundCloud нет подходящей версии, включаю YouTube');
+    } else if (pref === 'soundcloud' || track.source === 'soundcloud') {
+      if (Engine.lastScError === 'blocked') {
+        showToast('SoundCloud недоступен у провайдера (нужен VPN), ищу на YouTube...');
+      } else {
+        showToast('На SoundCloud нет этого трека, включаю YouTube');
+      }
     }
   }
 
   // 2. Fallback #1: Official YouTube IFrame Player (full seek, 101/150 candidate rotation)
+  // Also resolves catalog (Deezer/iTunes) or failed SoundCloud tracks to YouTube automatically!
+  if ((track.source === 'catalog' || track.source === 'soundcloud') && !track.videoId) {
+    await Engine.resolveCatalogTrackToYoutube(track);
+  }
+
   const tryYoutubeIframe =
     (pref === 'auto' || pref === 'youtube' || pref === 'soundcloud') &&
-    track.source === 'youtube' &&
+    (track.source === 'youtube' || !!track.videoId) &&
     pref !== 'direct';
 
   if (tryYoutubeIframe) {
