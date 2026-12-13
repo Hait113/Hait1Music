@@ -1,0 +1,26 @@
+{
+  "name": "Hait1Music",
+  "short_name": "Hait1Music",
+  "description": "Автономный музыкальный плеер с Моей волной, эквалайзером и прослушиванием с друзьями",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0c15",
+  "theme_color": "#0b0c15",
+  "categories": ["music", "entertainment"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

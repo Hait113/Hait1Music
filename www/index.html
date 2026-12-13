@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0c15">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Hait1Music">
+  <title>Hait1Music</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./css/style.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ===== LEFT SIDEBAR ===== -->
+    <aside class="sidebar">
+      <div class="brand-row">
+        <div class="brand">
+          <div class="brand-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round">
+              <path d="M4 14v-4M9 18V6M14 20V4M19 16V8"/>
+            </svg>
+          </div>
+          <span class="brand-text">Hait1Music</span>
+        </div>
+        <button class="icon-btn-sm" id="btnSettingsSidebarIcon" title="Настройки">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+        </button>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-view="home">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+          Главная
+        </button>
+        <button class="nav-item" data-view="search">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          Поиск
+        </button>
+        <button class="nav-item" data-view="library">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          Медиатека
+        </button>
+        <button class="nav-item" id="btnSettingsDesktop">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Настройки
+        </button>
+      </nav>
+
+      <div>
+        <div class="sidebar-label-row"><span>Ещё</span></div>
+        <div class="nav-list">
+          <button class="nav-item" id="navStartWave">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12c2.5-5 5.5-5 8 0s5.5 5 8 0 4-3 4-3"/></svg>
+            Моя волна
+          </button>
+          <button class="nav-item" data-view="history">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            История
+          </button>
+          <button class="nav-item" id="navOpenParty">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Слушать вместе
+          </button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;flex:1;min-height:0;gap:4px;">
+        <div class="sidebar-label-row">
+          <span>Плейлисты</span>
+          <button class="icon-btn-sm" id="btnNewPlaylist" title="Создать или импортировать плейлист">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+        <div class="sidebar-scroll" id="sidebarPlaylists"></div>
+      </div>
+
+      <div class="profile-card" id="profileCard" title="Настройки и профиль">
+        <div class="profile-avatar" id="profileAvatar">H</div>
+        <div class="profile-info">
+          <div class="profile-name" id="profileName">Hait1</div>
+          <div class="profile-sub"><span class="sync-dot"></span><span id="syncLabel">Нативный режим</span></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ===== CENTER MAIN AREA ===== -->
+    <main class="main-area">
+      <header class="top-bar">
+        <div class="mobile-brand">
+          <div class="brand-icon" style="width:27px;height:27px;border-radius:8px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round">
+              <path d="M4 14v-4M9 18V6M14 20V4M19 16V8"/>
+            </svg>
+          </div>
+          <span>Hait1Music</span>
+        </div>
+
+        <div class="search-box">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6c7293" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="searchInput" type="search" placeholder="Трек, артист или ссылка YouTube / плейлист..." autocomplete="off">
+          <button class="search-clear" id="searchClear" title="Очистить">&times;</button>
+        </div>
+
+        <div class="top-actions">
+          <button class="pill-btn party-pill" id="btnPartyTop" title="Слушать вместе с друзьями">
+            <span class="party-live-dot"></span>
+            <span class="hide-sm" id="partyTopLabel">Комната</span>
+          </button>
+          <button class="pill-btn" id="btnEqTop" title="Эквалайзер">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/></svg>
+            <span class="hide-sm">EQ</span>
+          </button>
+          <button class="pill-btn hidden" id="btnInstallPWA">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>
+            <span class="hide-sm">PWA</span>
+          </button>
+          <button class="pill-btn" id="btnSettingsTop" title="Настройки">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span class="hide-sm">Настройки</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="main-scroll" id="mainScroll">
+        <!-- HOME VIEW -->
+        <section id="viewHome" class="view-section">
+          <div class="greeting-row">
+            <div class="greeting-text" id="greetingText">Добрый вечер</div>
+            <div class="status-chip" id="topMirrorChip">Native Engine • Готов</div>
+          </div>
+
+          <div class="wave-hero">
+            <canvas id="waveCanvas"></canvas>
+            <div class="wave-left">
+              <h1 class="wave-title">Моя волна</h1>
+              <div class="wave-subtitle" id="waveSubtitle">Бесконечный поток под твой вкус</div>
+              <div class="wave-moods" id="waveMoods">
+                <button class="mood-chip active" data-mood="auto">Всё</button>
+                <button class="mood-chip" data-mood="energy">Энергия</button>
+                <button class="mood-chip" data-mood="chill">Чилл</button>
+                <button class="mood-chip" data-mood="night">Ночь</button>
+                <button class="mood-chip" data-mood="fresh">Открытия</button>
+              </div>
+            </div>
+            <div class="wave-controls">
+              <button class="wave-ghost-btn" id="btnWaveRefresh" title="Пересобрать волну">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+              </button>
+              <button class="wave-white-play" id="btnStartWave" title="Запустить / пауза волны">
+                <svg id="wavePlayIcon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2x2 Quick Access Grid -->
+          <div class="quick-grid">
+            <div class="quick-card" id="quickLiked">
+              <div class="quick-art liked-bg">♥</div>
+              <div class="quick-info">
+                <div class="quick-name">Любимое</div>
+                <div class="quick-sub" id="quickLikedCount">0 треков</div>
+              </div>
+              <div class="quick-play-fab">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+              </div>
+            </div>
+
+            <div class="quick-card" id="quickDaily">
+              <div class="quick-art daily-bg" id="quickDailyArt">✦</div>
+              <div class="quick-info">
+                <div class="quick-name">Плейлист дня</div>
+                <div class="quick-sub">Баланс вкусов и новинок</div>
+              </div>
+              <div class="quick-play-fab">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+              </div>
+            </div>
+
+            <div class="quick-card" id="quickRepeat">
+              <div class="quick-art repeat-bg" id="quickRepeatArt">↻</div>
+              <div class="quick-info">
+                <div class="quick-name">На повторе</div>
+                <div class="quick-sub" id="quickRepeatCount">Твои частые треки</div>
+              </div>
+              <div class="quick-play-fab">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+              </div>
+            </div>
+
+            <div class="quick-card" id="quickFourth">
+              <div class="quick-art extra-bg" id="quickFourthArt">🔥</div>
+              <div class="quick-info">
+                <div class="quick-name" id="quickFourthTitle">Тренды сейчас</div>
+                <div class="quick-sub" id="quickFourthSub">Свежий поток дня</div>
+              </div>
+              <div class="quick-play-fab">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:22px;">
+            <div class="section-head">
+              <h2 class="section-title">Собрано для тебя</h2>
+            </div>
+            <div class="cards-row" id="curatedGrid"></div>
+          </div>
+        </section>
+
+        <!-- SEARCH VIEW -->
+        <section id="viewSearch" class="view-section hidden">
+          <div class="section-head">
+            <h2 class="section-title" id="searchHeading">Поиск музыки</h2>
+            <span id="searchMeta" style="font-size:12px;color:var(--text-muted);"></span>
+          </div>
+          <div class="chip-row" id="searchChips" style="margin-bottom:14px;"></div>
+          <div id="searchResults" class="track-list"></div>
+        </section>
+
+        <!-- LIBRARY VIEW -->
+        <section id="viewLibrary" class="view-section hidden">
+          <div class="section-head">
+            <h2 class="section-title" id="libraryTitle">Медиатека</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="pill-btn" id="btnLibPlayAll">▶ Слушать всё</button>
+              <button class="pill-btn" id="btnLibNewPl">+ Плейлист</button>
+            </div>
+          </div>
+          <div class="chip-row" id="libraryTabs" style="margin-bottom:14px;">
+            <button class="chip active" data-libtab="liked">♥ Любимое</button>
+            <button class="chip" data-libtab="playlists">♫ Плейлисты</button>
+            <button class="chip" data-libtab="offline">⬇ Офлайн</button>
+            <button class="chip" data-libtab="history">⏱ История</button>
+            <button class="chip" data-libtab="disliked">✕ Скрытые</button>
+          </div>
+          <div id="libraryContent"></div>
+        </section>
+
+        <!-- MOBILE QUEUE VIEW -->
+        <section id="viewMobileQueue" class="view-section hidden">
+          <div class="tabs-bar" id="mobileRightTabs" style="margin-bottom:12px;">
+            <button class="tab-btn active" data-rtab="queue">Далее</button>
+            <button class="tab-btn" data-rtab="lyrics">Текст</button>
+            <button class="tab-btn" data-rtab="similar">Похожие</button>
+          </div>
+          <div id="mobileRightContent"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ===== RIGHT COLUMN ===== -->
+    <aside class="right-panel">
+      <div class="tabs-bar" id="rightTabs">
+        <button class="tab-btn active" data-rtab="queue">Далее</button>
+        <button class="tab-btn" data-rtab="lyrics">Текст</button>
+        <button class="tab-btn" data-rtab="similar">Похожие</button>
+      </div>
+
+      <div class="queue-search-box" id="queueSearchWrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6c7293" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="queueFilterInput" type="search" placeholder="Поиск по очереди..." autocomplete="off">
+      </div>
+
+      <div class="right-section-label">
+        <span>Сейчас играет</span>
+        <span id="rightSourceTag" style="color:#818cf8;"></span>
+      </div>
+
+      <div class="now-card">
+        <img class="now-card-cover" id="rightCover" src="" alt="">
+        <div class="now-card-info">
+          <div class="now-card-title" id="rightTitle">Ничего не играет</div>
+          <div class="now-card-artist" id="rightArtist">Запусти «Мою волну»</div>
+        </div>
+        <div class="eq-bars paused" id="rightEqBars">
+          <span></span><span></span><span></span>
+        </div>
+      </div>
+
+      <div class="right-section-label" id="rightListHeader">
+        <span id="rightListLabel">Далее</span>
+        <button class="text-link-btn" id="btnClearQueue">Очистить</button>
+      </div>
+
+      <div class="right-scroll" id="rightContent"></div>
+    </aside>
+
+    <!-- ===== BOTTOM PLAYER BAR ===== -->
+    <footer class="player-bar">
+      <div class="bar-top-progress" id="topProgressTrack" title="Перемотать">
+        <div class="bar-top-progress-fill" id="topProgressFill"></div>
+      </div>
+
+      <div class="player-left">
+        <img class="player-cover" id="barCover" src="" alt="">
+        <div class="player-meta">
+          <div class="player-title" id="barTitle">Hait1Music</div>
+          <div class="player-artist" id="barArtist">Выбери трек</div>
+        </div>
+        <div class="react-btns">
+          <button class="ctrl-btn" id="btnLike" title="Нравится (L)">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.6-9.3-8.6C.8 9.2 2.4 5 6.2 5c2.2 0 3.7 1.2 4.8 2.6C12.1 6.2 13.6 5 15.8 5c3.8 0 5.4 4.2 3.5 7.4C19 16.4 12 21 12 21z"/></svg>
+          </button>
+          <button class="ctrl-btn" id="btnDislike" title="Не нравится (пропустить и перестроить волну)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zM17 2h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="player-center">
+        <div class="transport-row">
+          <button class="ctrl-btn" id="btnShuffle" title="Перемешать">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+          </button>
+          <button class="ctrl-btn" id="btnPrev" title="Предыдущий (Ctrl+←)">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+          </button>
+          <button class="play-main-btn" id="btnPlayPause" title="Пауза / Плей (Space)">
+            <svg id="barPlayIcon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+          </button>
+          <button class="ctrl-btn" id="btnNext" title="Следующий (Ctrl+→)">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+          </button>
+          <button class="ctrl-btn" id="btnRepeat" title="Повтор">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+            <span class="repeat-one-badge">1</span>
+          </button>
+        </div>
+
+        <div class="timeline-row">
+          <span id="timeCurr">0:00</span>
+          <input class="range-slider" id="seekBar" type="range" min="0" max="1000" value="0">
+          <span id="timeDur">0:00</span>
+        </div>
+      </div>
+
+      <div class="player-right">
+        <button class="src-toggle-btn" id="btnToggleSource" title="Переключить источник (SoundCloud / YouTube)">SC</button>
+        <button class="ctrl-btn" id="btnCacheCurrent" title="Сохранить трек в офлайн">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>
+        </button>
+        <button class="ctrl-btn" id="btnAddCurrentToPl" title="Добавить в плейлист">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <div class="vol-wrap">
+          <button class="ctrl-btn" id="btnMute" title="Звук (M)">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+          </button>
+          <input class="range-slider" id="volBar" type="range" min="0" max="100" value="85">
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ===== MOBILE MINI PLAYER ===== -->
+  <div class="mobile-mini-player" id="mobileMiniPlayer">
+    <div class="mini-progress" id="miniProgress"></div>
+    <img id="miniCover" style="width:42px;height:42px;border-radius:9px;object-fit:cover;background:#1c1f32;" src="" alt="">
+    <div style="min-width:0;flex:1;" id="miniTapArea">
+      <div id="miniTitle" style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Hait1Music</div>
+      <div id="miniArtist" style="font-size:11px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Выбери трек</div>
+    </div>
+    <button class="ctrl-btn" id="miniLikeBtn" title="Нравится">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.6-9.3-8.6C.8 9.2 2.4 5 6.2 5c2.2 0 3.7 1.2 4.8 2.6C12.1 6.2 13.6 5 15.8 5c3.8 0 5.4 4.2 3.5 7.4C19 16.4 12 21 12 21z"/></svg>
+    </button>
+    <button class="play-main-btn" id="miniPlayBtn" style="width:36px;height:36px;">
+      <svg id="miniPlayIcon" width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+    </button>
+  </div>
+
+  <!-- ===== MOBILE BOTTOM NAV ===== -->
+  <nav class="mobile-nav" id="mobileNav">
+    <button class="mnav-btn active" data-view="home">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      <span>Главная</span>
+    </button>
+    <button class="mnav-btn" data-view="search">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <span>Поиск</span>
+    </button>
+    <button class="mnav-btn" data-view="library">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      <span>Медиатека</span>
+    </button>
+    <button class="mnav-btn" data-view="queue">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+      <span>Очередь</span>
+    </button>
+  </nav>
+
+  <!-- ===== FULLSCREEN MOBILE PLAYER ===== -->
+  <div class="fs-player" id="fsPlayer">
+    <div class="fs-header">
+      <button class="ctrl-btn" id="btnCloseFs" title="Свернуть">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div style="text-align:center;">
+        <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);" id="fsSourceLabel">Hait1Music</div>
+        <div style="font-size:12px;font-weight:700;color:#a5b4fc;" id="fsModeLabel">Сейчас играет</div>
+      </div>
+      <button class="ctrl-btn" id="btnFsAddPl" title="В плейлист">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+
+    <div class="tabs-bar" id="fsTabs" style="margin-bottom:12px;">
+      <button class="tab-btn active" data-fstab="player">Плеер</button>
+      <button class="tab-btn" data-fstab="queue">Далее</button>
+      <button class="tab-btn" data-fstab="lyrics">Текст</button>
+    </div>
+
+    <div class="fs-body" id="fsMainTab">
+      <div class="fs-art-wrap"><img id="fsCover" src="" alt=""></div>
+      <div>
+        <div class="fs-info-row">
+          <div style="min-width:0;flex:1;">
+            <div class="fs-title" id="fsTitle">Hait1Music</div>
+            <div class="fs-artist" id="fsArtist">Выбери трек</div>
+          </div>
+          <div class="react-btns">
+            <button class="src-toggle-btn" id="btnFsToggleSource" title="Переключить источник (SoundCloud / YouTube)">SC</button>
+            <button class="ctrl-btn" id="fsLikeBtn">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.6-9.3-8.6C.8 9.2 2.4 5 6.2 5c2.2 0 3.7 1.2 4.8 2.6C12.1 6.2 13.6 5 15.8 5c3.8 0 5.4 4.2 3.5 7.4C19 16.4 12 21 12 21z"/></svg>
+            </button>
+            <button class="ctrl-btn" id="fsDislikeBtn">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zM17 2h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="timeline-row" style="margin:16px 0 10px;">
+          <span id="fsTimeCurr">0:00</span>
+          <input class="range-slider" id="fsSeekBar" type="range" min="0" max="1000" value="0">
+          <span id="fsTimeDur">0:00</span>
+        </div>
+
+        <div class="fs-controls">
+          <button class="ctrl-btn" id="fsShuffleBtn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+          </button>
+          <button class="ctrl-btn" id="fsPrevBtn" style="width:44px;height:44px;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+          </button>
+          <button class="fs-play-btn" id="fsPlayBtn">
+            <svg id="fsPlayIcon" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+          </button>
+          <button class="ctrl-btn" id="fsNextBtn" style="width:44px;height:44px;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+          </button>
+          <button class="ctrl-btn" id="fsRepeatBtn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+            <span class="repeat-one-badge">1</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="fs-subpanel" id="fsSubpanel"></div>
+  </div>
+
+  <!-- ===== EQUALIZER MODAL ===== -->
+  <div class="modal-backdrop" id="eqModal">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">Эквалайзер</div>
+        <button class="icon-btn-sm" id="closeEqModal">&times;</button>
+      </div>
+      <div class="eq-presets" id="eqPresets"></div>
+      <div class="eq-grid" id="eqGrid"></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="btnEqReset">Сбросить</button>
+        <button class="btn-primary" id="btnEqDone">Готово</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== PARTY ("СЛУШАТЬ ВМЕСТЕ") MODAL ===== -->
+  <div class="modal-backdrop" id="partyModal">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">Слушать вместе с кентами</div>
+        <button class="icon-btn-sm" id="closePartyModal">&times;</button>
+      </div>
+
+      <div id="partyDisconnectedView" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="field-hint">
+          Работает напрямую через WebRTC (без платного сервера). Создай комнату и скинь 6-значный код кентам — у всех синхронизируется трек, пауза и перемотка!
+        </div>
+        <button class="btn-primary" id="btnCreateParty">Создать комнату (я диджей)</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input id="partyJoinInput" type="text" maxlength="10" placeholder="Код комнаты (например: H1M42A)" style="flex:1;background:var(--bg-base);border:1px solid var(--border);border-radius:9px;padding:9px 12px;font-size:13px;text-transform:uppercase;">
+          <button class="btn-secondary" id="btnJoinParty">Войти</button>
+        </div>
+      </div>
+
+      <div id="partyConnectedView" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="party-code-box">
+          <div>
+            <div style="font-size:10.5px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.06em;">Код комнаты</div>
+            <div class="party-code-text" id="partyCodeDisplay">------</div>
+          </div>
+          <button class="btn-secondary" id="btnCopyPartyCode">Копировать</button>
+        </div>
+        <div>
+          <div style="font-size:11.5px;color:var(--text-secondary);margin-bottom:6px;">Участники:</div>
+          <div class="party-members" id="partyMembersList"></div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn-danger" id="btnLeaveParty">Выйти из комнаты</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== CREATE / IMPORT PLAYLIST MODAL ===== -->
+  <div class="modal-backdrop" id="createPlModal">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title" id="createPlTitle">Новый плейлист</div>
+        <button class="icon-btn-sm" id="closeCreatePlModal">&times;</button>
+      </div>
+      <div class="field">
+        <label for="newPlNameInput">Название плейлиста</label>
+        <input id="newPlNameInput" type="text" placeholder="Ночной вайб">
+      </div>
+      <div class="field">
+        <label for="importPlUrlInput">Или импорт по ссылке YouTube / коду плейлиста кента (опционально)</label>
+        <input id="importPlUrlInput" type="text" placeholder="https://youtube.com/playlist?list=... или h1m-pl:...">
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="cancelCreatePl">Отмена</button>
+        <button class="btn-primary" id="confirmCreatePl">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SETTINGS MODAL ===== -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">Настройки Hait1Music</div>
+        <button class="icon-btn-sm" id="closeSettings">&times;</button>
+      </div>
+
+      <div class="field">
+        <label for="cfgUserName">Твой ник (в приветствии и комнатах)</label>
+        <input id="cfgUserName" type="text" placeholder="Hait1">
+      </div>
+
+      <div class="field">
+        <label for="cfgPrimarySource">Приоритет источников звука</label>
+        <select id="cfgPrimarySource">
+          <option value="auto">Авто: YouTube Music (Нативный) → Audius</option>
+          <option value="ytm">Только YouTube Music (Нативный)</option>
+          <option value="audius">Сначала Audius (прямой MP3)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input id="cfgDiscordRpc" type="checkbox" style="width:16px;height:16px;accent-color:var(--accent);">
+          <span>Discord Rich Presence (показывать трек в статусе Discord на ПК)</span>
+        </label>
+      </div>
+
+      <div class="mirror-status" id="mirrorStatusBox">
+        Движок: автоопределение...
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn-secondary" id="btnTestEngine">Проверить движок</button>
+        <button class="btn-secondary" id="btnClearOfflineCache">Очистить офлайн-кэш</button>
+        <button class="btn-secondary" id="btnExportLib">Экспорт бэкапа</button>
+        <button class="btn-secondary" id="btnImportLib">Импорт</button>
+        <input type="file" id="importFileInput" accept="application/json" class="hidden">
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-secondary" id="cancelSettings">Отмена</button>
+        <button class="btn-primary" id="saveSettings">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ADD TO PLAYLIST MODAL ===== -->
+  <div class="modal-backdrop" id="playlistModal">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">Добавить в плейлист</div>
+        <button class="icon-btn-sm" id="closePlModal">&times;</button>
+      </div>
+      <div id="plModalList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <div style="display:flex;gap:8px;margin-top:4px;">
+        <input id="plModalNewName" type="text" placeholder="Новый плейлист..." style="flex:1;background:var(--bg-base);border:1px solid var(--border);border-radius:9px;padding:9px 12px;font-size:13px;">
+        <button class="btn-primary" id="plModalCreateAdd">Создать</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <audio id="audioEl" preload="auto" playsinline crossorigin="anonymous"></audio>
+  <div id="ytPlayerHost" aria-hidden="true" style="position:fixed;left:-9999px;top:-9999px;width:200px;height:200px;opacity:0.001;pointer-events:none;overflow:hidden;"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

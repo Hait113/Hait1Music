@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Hait1Music</string>
+    <string name="title_activity_main">Hait1Music</string>
+    <string name="package_name">com.hait1.music</string>
+    <string name="custom_url_scheme">com.hait1.music</string>
+</resources>

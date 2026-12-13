@@ -1,0 +1,13 @@
+{
+  "appId": "com.hait1.music",
+  "appName": "Hait1Music",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}
